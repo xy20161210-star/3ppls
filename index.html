@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Trio Passion · 1 King 2 Queens</title>
+    <style>
+        :root {
+            --primary: #ff0054;
+            --bg: #050508;
+            --gold: #ffbd00;
+            --p1: #00d4ff; /* 男士蓝 */
+            --p2: #ff0054; /* 女士A 粉 */
+            --p3: #bd00ff; /* 女士B 紫 */
+        }
+
+        body {
+            margin: 0; background: var(--bg); color: white;
+            font-family: -apple-system, "Noto Sans SC", "PingFang SC", "STHeiti", sans-serif;
+            display: flex; flex-direction: column; align-items: center;
+            min-height: 100vh; -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 核心容器适配 */
+        .main-container {
+            width: 100%;
+            max-width: 600px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #game-board {
+            display: grid; grid-template-columns: repeat(5, 1fr);
+            gap: 8px; padding: 20px; width: calc(100% - 40px);
+            margin-bottom: 160px;
+        }
+
+        .cell {
+            aspect-ratio: 0.85; background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;
+            display: flex; flex-direction: column; justify-content: center;
+            align-items: center; text-align: center; position: relative;
+            box-sizing: border-box; padding: 4px;
+        }
+
+        .cell-num { 
+            position: absolute; top: 4px; left: 5px; 
+            font-size: 10px; color: rgba(255,255,255,0.4); 
+            font-weight: bold;
+        }
+
+        .cell span { 
+            font-size: 11px;
+            line-height: 1.25; display: block; overflow: hidden;
+            word-break: break-all;
+        }
+
+        @media screen and (min-width: 601px) {
+            .cell span { font-size: 14px; }
+            .cell-num { font-size: 12px; }
+            .zh { font-size: 26px !important; }
+            .vi { font-size: 20px !important; }
+        }
+
+        .stage-1 { border-color: rgba(0, 212, 255, 0.3); }
+        .stage-2 { background: rgba(255, 0, 84, 0.18); border-color: var(--primary); }
+
+        .player-token {
+            width: 14px; height: 14px; border-radius: 50%;
+            position: absolute; border: 2px solid #fff; z-index: 5;
+            transition: all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 0 5px rgba(0,0,0,0.5);
+        }
+        /* 调整棋子位置，避免重叠 */
+        #p1-token { background: var(--p1); top: 3px; right: 3px; } /* 男 */
+        #p2-token { background: var(--p2); bottom: 3px; left: 3px; } /* 女1 */
+        #p3-token { background: var(--p3); bottom: 3px; right: 3px; } /* 女2 */
+
+        .bottom-nav {
+            position: fixed; bottom: 0; width: 100%; max-width: 600px; height: 140px;
+            background: rgba(10, 10, 15, 0.98); backdrop-filter: blur(25px);
+            border-top: 2px solid var(--primary);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 1000;
+        }
+
+        #dice {
+            width: 55px; height: 55px; background: white; color: black;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 28px; font-weight: bold; border-radius: 12px;
+            margin-bottom: 10px; box-shadow: 0 0 20px rgba(255,255,255,0.2);
+        }
+        .dice-rolling { animation: roll 0.1s infinite; }
+        @keyframes roll { 0% { transform: scale(1.1) rotate(0); } 100% { transform: scale(1.1) rotate(360deg); } }
+
+        #dice-btn {
+            background: linear-gradient(45deg, var(--primary), #70037c);
+            border: none; padding: 12px 70px; color: white;
+            border-radius: 30px; font-size: 18px; font-weight: bold; cursor: pointer;
+        }
+
+        #modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.98); z-index: 2000; justify-content: center; align-items: center;
+        }
+        .card { width: 85%; max-width: 450px; padding: 40px 25px; text-align: center; border: 2px solid var(--primary); border-radius: 25px; background: #0c0c12; }
+        .zh { font-size: 24px; color: var(--gold); display: block; margin-bottom: 20px; font-weight: bold; }
+        .vi { font-size: 18px; color: #ccc; display: block; border-top: 1px solid #333; padding-top: 20px; font-style: italic; }
+        .close-btn { margin-top: 30px; color: var(--primary); font-size: 18px; font-weight: bold; cursor: pointer; display: inline-block; padding: 5px 15px; border: 1px solid var(--primary); border-radius: 10px; }
+        
+        #music-status { position: absolute; top: 15px; right: 20px; font-size: 22px; opacity: 0.5; }
+        
+        /* 玩家指示器颜色 */
+        .turn-p1 { color: var(--p1); }
+        .turn-p2 { color: var(--p2); }
+        .turn-p3 { color: var(--p3); }
+    </style>
+</head>
+<body>
+
+<div class="main-container">
+    <div id="music-status">🎵</div>
+    <h3 style="margin: 25px 0 10px 0; color: var(--primary); letter-spacing: 2px; font-weight: 900;">TRIO PASSION · 3P EDITION</h3>
+    
+    <audio id="bg-music" loop>
+        <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3" type="audio/mpeg">
+    </audio>
+
+    <div id="game-board"></div>
+
+    <div class="bottom-nav">
+        <div id="turn-info" style="font-size: 14px; margin-bottom: 8px;">
+            Current Turn: <span id="current-player" class="turn-p1">男士/Chàng</span>
+        </div>
+        <div id="dice">?</div>
+        <button id="dice-btn" onclick="rollDice()">ROLL 🎲</button>
+        <div style="font-size: 11px; color: #555; margin-top: 8px;">PC: Space to roll | Mobile: Tap</div>
+    </div>
+
+    <div id="modal-overlay">
+        <div class="card">
+            <span class="zh" id="zh-text"></span>
+            <span class="vi" id="vi-text"></span>
+            <div class="close-btn" onclick="closeModal()">DONE / XONG</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 1男2女 专属任务库
+    // 重点：男士的主导，两女的配合，以及三人互动
+
+    // Stage 1: 前戏与调情 (30格)
+    const stage1Tasks = [
+        { zh: "起点", vi: "Bắt đầu" },
+        { zh: "男士左拥右抱，亲吻两位女士", vi: "Chàng ôm hai nàng và hôn cả hai" },
+        { zh: "两位女士同时亲吻男士脸颊", vi: "Hai nàng hôn má chàng cùng lúc" },
+        { zh: "男士指定一位女士喝一杯", vi: "Chàng chỉ định một nàng uống 1 ly" },
+        { zh: "女士们互换上衣，男士旁观", vi: "Hai nàng đổi áo cho nhau, chàng quan sát" },
+        { zh: "男士躺下，享受两位女士的按摩", vi: "Chàng nằm xuống, hưởng thụ massage từ hai nàng" },
+        { zh: "当前玩家罚酒一杯", vi: "Người chơi hiện tại uống 1 ly" },
+        { zh: "男士用嘴喂酒给左边的女士", vi: "Chàng mớm rượu cho nàng bên trái" },
+        { zh: "两位女士对视30秒，不许笑", vi: "Hai nàng nhìn nhau 30s, không được cười" },
+        { zh: "男士脱掉上衣，展示身材", vi: "Chàng cởi áo, khoe cơ bắp" },
+        { zh: "女士们配合脱掉男士的裤子", vi: "Hai nàng phối hợp cởi quần chàng" },
+        { zh: "男士选择一位女士亲吻锁骨", vi: "Chàng chọn một nàng để hôn xương quai xanh" },
+        { zh: "三人共饮交杯酒（轮流）", vi: "Cả 3 uống rượu giao bôi (lần lượt)" },
+        { zh: "男士蒙眼，猜哪位女士在亲你", vi: "Chàng bịt mắt, đoán xem nàng nào đang hôn" },
+        { zh: "女士们用口红在男士身上做记号", vi: "Hai nàng dùng son đánh dấu lên người chàng" },
+        { zh: "男士双手同时揉搓两位女士胸部", vi: "Chàng xoa ngực hai nàng cùng lúc" },
+        { zh: "最先到达此格的女士脱掉内衣", vi: "Nàng nào đến ô này trước thì cởi đồ lót" },
+        { zh: "男士评价两位女士最性感的部位", vi: "Chàng nhận xét điểm gợi cảm nhất của hai nàng" },
+        { zh: "三人拥抱在一起保持1分钟", vi: "Cả 3 ôm nhau trong 1 phút" },
+        { zh: "男士亲吻每位女士的手心", vi: "Chàng hôn lòng bàn tay từng nàng" },
+        { zh: "两位女士同时为男士脱去内裤", vi: "Hai nàng cùng cởi đồ lót cho chàng" },
+        { zh: "男士指定一位女士进行深吻", vi: "Chàng chỉ định một nàng hôn sâu" },
+        { zh: "女士们用身体磨蹭男士", vi: "Hai nàng dùng cơ thể cọ xát chàng" },
+        { zh: "罚酒：三人各喝半杯", vi: "Phạt: Cả 3 mỗi người uống nửa ly" },
+        { zh: "男士躺在两位女士的大腿上", vi: "Chàng gối đầu lên đùi hai nàng" },
+        { zh: "男士用冰块滑过两位女士的脖子", vi: "Chàng dùng đá lạnh lướt qua cổ hai nàng" },
+        { zh: "女士们比赛谁的叫声更诱人", vi: "Hai nàng thi xem ai rên gợi cảm hơn" },
+        { zh: "男士选择今晚的“女王”优先服务", vi: "Chàng chọn 'Nữ hoàng' đêm nay để phục vụ trước" },
+        { zh: "全员脱掉一半衣物", vi: "Tất cả cởi bỏ một nửa trang phục" },
+        { zh: "前戏结束：准备进入三人实战", vi: "Kết thúc dạo đầu: Chuẩn bị lâm trận 3 người" }
+    ];
+
+    // Stage 2: 深度互动与实战 (50格)
+    const stage2Tasks = [
+        { zh: "男士平躺，两位女士同时口爱", vi: "Chàng nằm, hai nàng oral sex cùng lúc" },
+        { zh: "男士后入位女士A，女士B亲吻男士", vi: "Chàng doggystyle nàng A, nàng B hôn chàng" },
+        { zh: "男士坐着，两位女士轮流坐上来", vi: "Chàng ngồi, hai nàng lần lượt ngồi lên" },
+        { zh: "罚酒2杯：男士指定谁喝", vi: "Phạt 2 ly: Chàng chỉ định ai uống" },
+        { zh: "双龙戏珠：女士们同时爱抚男士", vi: "Hai nàng cùng vuốt ve kích thích chàng" },
+        { zh: "男士舌吻女士A，手爱抚女士B", vi: "Chàng hôn nàng A, tay vuốt ve nàng B" },
+        { zh: "三明治：男士在中间，两女夹击", vi: "Sandwich: Chàng ở giữa hai nàng" },
+        { zh: "男士为两位女士进行口舌服务", vi: "Chàng oral sex cho cả hai nàng" },
+        { zh: "女士A骑乘，女士B在背后推波助澜", vi: "Nàng A cưỡi ngựa, nàng B hỗ trợ phía sau" },
+        { zh: "男士指定一位进行69式，另一位旁观", vi: "Chàng chọn 1 người 69, người kia quan sát" },
+        { zh: "全员赤裸，自由发挥3分钟", vi: "Khỏa thân toàn bộ, tự do 3 phút" },
+        { zh: "男士跪下，接受两位女士的足交", vi: "Chàng quỳ, nhận footjob từ hai nàng" },
+        { zh: "火车便当：男士抱起一位，另一位亲吻", vi: "Bế đứng 1 nàng, nàng kia hôn chàng" },
+        { zh: "男士同时插入手指给两位女士", vi: "Chàng dùng ngón tay kích thích cả hai cùng lúc" },
+        { zh: "女士们互相亲吻，男士欣赏", vi: "Hai nàng hôn nhau, chàng thưởng thức" },
+        { zh: "男士冲击女士A，女士B负责舔弄蛋蛋", vi: "Chàng thâm nhập nàng A, nàng B liếm tinh hoàn" },
+        { zh: "人体盛宴：男士在身上倒酒让女喝", vi: "Đổ rượu lên người chàng để nàng uống" },
+        { zh: "罚酒3杯：或者答应男士一个过分要求", vi: "Uống 3 ly hoặc đồng ý 1 yêu cầu quá đáng" },
+        { zh: "男士轮流冲击两位女士，不许停", vi: "Chàng luân phiên thâm nhập 2 nàng, không dừng" },
+        { zh: "终点：三人同欢，尽情释放", vi: "Đích: Threesome cực khoái, xả láng" }
+    ];
+
+    let finalTasks = [];
+    // 构建80格逻辑
+    for(let i=0; i<80; i++) {
+        let t;
+        if(i < 30) {
+            t = {...(stage1Tasks[i] || stage1Tasks[i%30]), stage: 1};
+        } else if(i === 79) {
+            t = {...stage2Tasks[stage2Tasks.length-1], stage: 2};
+        } else {
+            t = {...stage2Tasks[(i-30) % (stage2Tasks.length-1)], stage: 2};
+        }
+        finalTasks.push(t);
+    }
+
+    // 初始化 3 名玩家
+    // 0: 男, 1: 女1, 2: 女2
+    let players = [{ pos: 0 }, { pos: 0 }, { pos: 0 }];
+    let turn = 0;
+    let isRolling = false;
+    let musicStarted = false;
+
+    const boardEl = document.getElementById('game-board');
+    finalTasks.forEach((d, i) => {
+        boardEl.innerHTML += `<div class="cell stage-${d.stage}" id="cell-${i}"><div class="cell-num">${i+1}</div><span>${d.zh}<br>${d.vi}</span></div>`;
+    });
+
+    // 创建3个棋子
+    const tokens = [
+        document.createElement('div'), 
+        document.createElement('div'),
+        document.createElement('div')
+    ];
+    tokens[0].id = "p1-token"; tokens[0].className = "player-token"; // 男
+    tokens[1].id = "p2-token"; tokens[1].className = "player-token"; // 女1
+    tokens[2].id = "p3-token"; tokens[2].className = "player-token"; // 女2
+
+    document.getElementById('cell-0').appendChild(tokens[0]);
+    document.getElementById('cell-0').appendChild(tokens[1]);
+    document.getElementById('cell-0').appendChild(tokens[2]);
+
+    function rollDice() {
+        if (isRolling) return;
+        
+        // 音乐触发
+        if(!musicStarted) {
+            document.getElementById('bg-music').play().catch(() => {});
+            musicStarted = true;
+            document.getElementById('music-status').style.opacity = "1";
+        }
+
+        isRolling = true;
+        const diceEl = document.getElementById('dice');
+        diceEl.classList.add('dice-rolling');
+        
+        setTimeout(() => {
+            diceEl.classList.remove('dice-rolling');
+            const num = Math.floor(Math.random() * 6) + 1;
+            diceEl.innerText = num;
+            
+            setTimeout(() => {
+                movePlayer(num);
+                isRolling = false;
+            }, 2000); // 停留2秒
+        }, 600);
+    }
+
+    function movePlayer(step) {
+        let p = players[turn];
+        p.pos = Math.min(p.pos + step, 79);
+        const target = document.getElementById(`cell-${p.pos}`);
+        target.appendChild(tokens[turn]);
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        
+        setTimeout(() => {
+            document.getElementById('zh-text').innerText = finalTasks[p.pos].zh;
+            document.getElementById('vi-text').innerText = finalTasks[p.pos].vi;
+            document.getElementById('modal-overlay').style.display = 'flex';
+        }, 500);
+    }
+
+    function closeModal() {
+        document.getElementById('modal-overlay').style.display = 'none';
+        
+        // 3人轮换逻辑
+        if (players[turn].pos < 79) {
+            turn = (turn + 1) % 3; // 0->1->2->0
+            
+            const playerLabel = document.getElementById('current-player');
+            if (turn === 0) {
+                playerLabel.innerText = "男士/Chàng (P1)";
+                playerLabel.className = "turn-p1";
+            } else if (turn === 1) {
+                playerLabel.innerText = "女士A/Nàng A (P2)";
+                playerLabel.className = "turn-p2";
+            } else {
+                playerLabel.innerText = "女士B/Nàng B (P3)";
+                playerLabel.className = "turn-p3";
+            }
+        }
+        document.getElementById('dice').innerText = "?";
+    }
+
+    // PC 空格键支持
+    window.addEventListener('keydown', (e) => {
+        if(e.code === 'Space' && document.getElementById('modal-overlay').style.display !== 'flex') {
+            rollDice();
+        }
+    });
+</script>
+
+</body>
+</html>
